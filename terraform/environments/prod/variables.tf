@@ -33,6 +33,12 @@ variable "image_tag" {
   default     = "1.36"
 }
 
+variable "dd_trace_sample_rate" {
+  description = "Datadog APM trace sample rate (0.05 in dev, 0.20 in prod)"
+  type        = string
+  default     = "0.20"
+}
+
 variable "desired_count" {
   description = "Scale-to-Zero Bootstrap desired ECS task count (0 during bootstrap)"
   type        = number

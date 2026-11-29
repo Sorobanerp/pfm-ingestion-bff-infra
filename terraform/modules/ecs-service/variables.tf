@@ -138,3 +138,9 @@ variable "datadog_api_key_secret_arn" {
   type        = string
   default     = ""
 }
+
+variable "dd_trace_sample_rate" {
+  description = "Datadog APM trace sampling rate (0.05 in dev, 0.20 in prod per ADR-010)"
+  type        = string
+  default     = "0.05"
+}
