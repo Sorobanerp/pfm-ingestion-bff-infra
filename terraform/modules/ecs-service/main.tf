@@ -23,6 +23,31 @@ resource "aws_iam_role_policy_attachment" "ecs_execution_role_policy" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
+resource "aws_iam_role_policy" "ecs_execution_secrets" {
+  count = var.compute_engine == "ecs_fargate_spot" ? 1 : 0
+  name  = "${var.service_name}-ecs-exec-secrets-${var.environment}"
+  role  = aws_iam_role.ecs_execution_role[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "DatadogApiKeySecretAndKmsAccess"
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:DescribeSecret",
+          "kms:Decrypt"
+        ]
+        Resource = [
+          var.datadog_api_key_secret_arn != "" ? var.datadog_api_key_secret_arn : "arn:aws:secretsmanager:${var.aws_region}:*:secret:pfm/${var.environment}/datadog/api-key-*",
+          var.kms_master_key_arn
+        ]
+      }
+    ]
+  })
+}
+
 resource "aws_iam_role" "ecs_task_role" {
   count       = var.compute_engine == "ecs_fargate_spot" ? 1 : 0
   name        = "${var.service_name}-ecs-task-${var.environment}"
@@ -144,11 +169,17 @@ resource "aws_ecs_task_definition" "service" {
         { name = "DD_ENV", value = var.environment },
         { name = "DD_VERSION", value = var.image_tag },
         { name = "DD_LOGS_INJECTION", value = "true" },
-        { name = "DD_TRACE_SAMPLE_RATE", value = "0.10" },
+        { name = "DD_TRACE_SAMPLE_RATE", value = var.dd_trace_sample_rate },
         { name = "DD_SITE", value = "us3.datadoghq.com" },
         { name = "OTEL_EXPORTER_OTLP_ENDPOINT", value = "https://otel-collector.pfm.internal:4318" },
         { name = "DD_CREDENTIAL_ARN", value = var.datadog_api_key_secret_arn }
       ]
+      secrets = var.datadog_api_key_secret_arn != "" ? [
+        {
+          name      = "DD_API_KEY"
+          valueFrom = var.datadog_api_key_secret_arn
+        }
+      ] : []
     }
   ])
 

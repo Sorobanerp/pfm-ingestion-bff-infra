@@ -7,6 +7,7 @@ environment            = "dev"
 aws_region             = "us-east-2"
 compute_engine         = "ecs_fargate_spot"
 enable_cloudwatch_logs = false
+dd_trace_sample_rate   = "0.05"
 desired_count          = 0 # Post-ECR rollout target: 1
 min_capacity           = 0 # Post-ECR rollout target: 1
 max_capacity           = 0 # Post-ECR rollout target: 1

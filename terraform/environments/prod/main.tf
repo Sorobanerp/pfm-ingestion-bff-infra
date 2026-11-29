@@ -49,4 +49,5 @@ module "ecs_service" {
   statements_bucket_name      = local.statements_bucket_name
   statements_bucket_arn       = local.statements_bucket_arn
   datadog_api_key_secret_arn  = local.datadog_api_key_secret_arn
+  dd_trace_sample_rate        = var.dd_trace_sample_rate
 }
