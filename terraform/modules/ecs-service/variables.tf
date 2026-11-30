@@ -156,3 +156,21 @@ variable "target_group_arn" {
   type        = string
   default     = ""
 }
+
+variable "enable_firelens" {
+  description = "Ship container stdout to Datadog via FireLens (Fluent Bit) instead of CloudWatch"
+  type        = bool
+  default     = true
+}
+
+variable "fluentbit_image" {
+  description = "AWS for Fluent Bit image (multi-arch, includes arm64)"
+  type        = string
+  default     = "public.ecr.aws/aws-observability/aws-for-fluent-bit:stable"
+}
+
+variable "dd_source" {
+  description = "Datadog log source tag"
+  type        = string
+  default     = "go"
+}
