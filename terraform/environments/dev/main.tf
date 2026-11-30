@@ -22,6 +22,8 @@ locals {
   task_subnet_ids             = length(local.public_subnet_ids) > 0 ? local.public_subnet_ids : local.private_subnet_ids
   kms_master_key_arn          = try(data.terraform_remote_state.shared.outputs.kms_master_key_arn, "arn:aws:kms:${var.aws_region}:366476833548:alias/pfm-master-key-${var.environment}")
   rds_resource_id             = try(data.terraform_remote_state.shared.outputs.rds_resource_id, "db-PFMCORELEDGER01")
+  kafka_secret_arn            = try(data.terraform_remote_state.shared.outputs.kafka_secret_arn, "")
+  target_group_arn            = try(data.terraform_remote_state.shared.outputs.bff_target_group_arn, "")
   statements_bucket_name      = try(data.terraform_remote_state.shared.outputs.s3_statements_bucket, "pfm-statements-encrypted-${var.environment}")
   statements_bucket_arn       = try(data.terraform_remote_state.shared.outputs.s3_statements_bucket_arn, "arn:aws:s3:::pfm-statements-encrypted-${var.environment}")
   datadog_api_key_secret_arn  = try(data.terraform_remote_state.shared.outputs.datadog_api_key_secret_arn, "arn:aws:secretsmanager:${var.aws_region}:*:secret:pfm/${var.environment}/datadog/api-key-*")
@@ -46,6 +48,8 @@ module "ecs_service" {
   task_subnet_ids             = local.task_subnet_ids
   kms_master_key_arn          = local.kms_master_key_arn
   rds_resource_id             = local.rds_resource_id
+  kafka_secret_arn            = local.kafka_secret_arn
+  target_group_arn            = local.target_group_arn
   statements_bucket_name      = local.statements_bucket_name
   statements_bucket_arn       = local.statements_bucket_arn
   datadog_api_key_secret_arn  = local.datadog_api_key_secret_arn

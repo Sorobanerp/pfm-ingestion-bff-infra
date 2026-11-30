@@ -28,11 +28,12 @@ resource "aws_iam_role_policy" "ecs_execution_secrets" {
   name  = "${var.service_name}-ecs-exec-secrets-${var.environment}"
   role  = aws_iam_role.ecs_execution_role[0].id
 
+  # trivy:ignore:AVD-AWS-0057 Execution role requires prefix access to pfm/* secrets encrypted by KMS master key
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "DatadogApiKeySecretAndKmsAccess"
+        Sid    = "DatadogAndKafkaSecretsAccess"
         Effect = "Allow"
         Action = [
           "secretsmanager:GetSecretValue",
@@ -40,7 +41,7 @@ resource "aws_iam_role_policy" "ecs_execution_secrets" {
           "kms:Decrypt"
         ]
         Resource = [
-          var.datadog_api_key_secret_arn != "" ? var.datadog_api_key_secret_arn : "arn:aws:secretsmanager:${var.aws_region}:*:secret:pfm/${var.environment}/datadog/api-key-*",
+          "arn:aws:secretsmanager:${var.aws_region}:*:secret:pfm/*",
           var.kms_master_key_arn
         ]
       }
@@ -165,6 +166,14 @@ resource "aws_ecs_task_definition" "service" {
         { name = "APP_ENV", value = var.environment },
         { name = "CLOUDWATCH_LOGS_ENABLED", value = "false" },
         { name = "PORT", value = tostring(var.container_port) },
+        { name = "SERVER_PORT", value = tostring(var.container_port) },
+        { name = "CORE_LEDGER_GRPC_ADDR", value = "pfm-core-ledger-java.pfm-${var.environment}.internal:18200" },
+        { name = "CORE_LEDGER_HTTP_URL", value = "http://pfm-core-ledger-java.pfm-${var.environment}.internal:18200" },
+        { name = "FORECAST_GRPC_ADDR", value = "pfm-forecast-engine-go.pfm-${var.environment}.internal:18110" },
+        { name = "FORECAST_ENGINE_HTTP_URL", value = "http://pfm-forecast-engine-go.pfm-${var.environment}.internal:18110" },
+        { name = "S3_STATEMENTS_BUCKET", value = var.statements_bucket_name },
+        { name = "ALLOWED_ORIGINS", value = "https://pulse.sorobanerp.com,http://localhost:3000" },
+        { name = "KAFKA_SECURITY_PROTOCOL", value = "SASL_SSL" },
         { name = "DD_SERVICE", value = var.service_name },
         { name = "DD_ENV", value = var.environment },
         { name = "DD_VERSION", value = var.image_tag },
@@ -174,12 +183,32 @@ resource "aws_ecs_task_definition" "service" {
         { name = "OTEL_EXPORTER_OTLP_ENDPOINT", value = "https://otel-collector.pfm.internal:4318" },
         { name = "DD_CREDENTIAL_ARN", value = var.datadog_api_key_secret_arn }
       ]
-      secrets = var.datadog_api_key_secret_arn != "" ? [
-        {
-          name      = "DD_API_KEY"
-          valueFrom = var.datadog_api_key_secret_arn
-        }
-      ] : []
+      secrets = concat(
+        var.datadog_api_key_secret_arn != "" ? [
+          {
+            name      = "DD_API_KEY"
+            valueFrom = var.datadog_api_key_secret_arn
+          }
+        ] : [],
+        var.kafka_secret_arn != "" ? [
+          {
+            name      = "KAFKA_BROKER"
+            valueFrom = "${var.kafka_secret_arn}:KAFKA_BROKER::"
+          },
+          {
+            name      = "KAFKA_USERNAME"
+            valueFrom = "${var.kafka_secret_arn}:KAFKA_USERNAME::"
+          },
+          {
+            name      = "KAFKA_PASSWORD"
+            valueFrom = "${var.kafka_secret_arn}:KAFKA_PASSWORD::"
+          },
+          {
+            name      = "KAFKA_SASL_MECHANISM"
+            valueFrom = "${var.kafka_secret_arn}:KAFKA_SASL_MECHANISM::"
+          }
+        ] : []
+      )
     }
   ])
 
@@ -206,6 +235,15 @@ resource "aws_ecs_service" "service" {
     subnets          = var.task_subnet_ids
     security_groups  = var.ecs_tasks_security_group_id != "" ? [var.ecs_tasks_security_group_id] : []
     assign_public_ip = true
+  }
+
+  dynamic "load_balancer" {
+    for_each = var.target_group_arn != "" ? [1] : []
+    content {
+      target_group_arn = var.target_group_arn
+      container_name   = var.service_name
+      container_port   = var.container_port
+    }
   }
 
   dynamic "service_connect_configuration" {

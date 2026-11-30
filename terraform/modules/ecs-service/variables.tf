@@ -144,3 +144,15 @@ variable "dd_trace_sample_rate" {
   type        = string
   default     = "0.05"
 }
+
+variable "kafka_secret_arn" {
+  description = "Secrets Manager ARN for Redpanda Serverless Kafka credentials"
+  type        = string
+  default     = ""
+}
+
+variable "target_group_arn" {
+  description = "Public ALB Target Group ARN for pfm-ingestion-bff-go"
+  type        = string
+  default     = ""
+}
