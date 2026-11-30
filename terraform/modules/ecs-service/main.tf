@@ -126,6 +126,25 @@ resource "aws_cloudwatch_log_group" "ecs_logs" {
   }
 }
 
+locals {
+  firelens_enabled = var.enable_firelens && !var.enable_cloudwatch_logs && var.datadog_api_key_secret_arn != ""
+
+  # Fluent Bit log router: ships app stdout to Datadog (us3). Its own logs are not forwarded (no logConfiguration).
+  log_router_container = {
+    name      = "log_router"
+    image     = var.fluentbit_image
+    essential = false
+    user      = "0"
+    firelensConfiguration = {
+      type = "fluentbit"
+      options = {
+        enable-ecs-log-metadata = "true"
+      }
+    }
+    memoryReservation = 50
+  }
+}
+
 resource "aws_ecs_task_definition" "service" {
   count                    = var.compute_engine == "ecs_fargate_spot" ? 1 : 0
   family                   = "${var.service_name}-${var.environment}"
@@ -141,7 +160,7 @@ resource "aws_ecs_task_definition" "service" {
     cpu_architecture        = "ARM64"
   }
 
-  container_definitions = jsonencode([
+  container_definitions = jsonencode(concat(local.firelens_enabled ? [local.log_router_container] : [], [
     {
       name      = var.service_name
       image     = "${var.image_repository}:${var.image_tag}"
@@ -154,14 +173,31 @@ resource "aws_ecs_task_definition" "service" {
           protocol      = "tcp"
         }
       ]
-      logConfiguration = var.enable_cloudwatch_logs ? {
+      logConfiguration = jsondecode(var.enable_cloudwatch_logs ? jsonencode({
         logDriver = "awslogs"
         options = {
           "awslogs-group"         = aws_cloudwatch_log_group.ecs_logs[0].name
           "awslogs-region"        = var.aws_region
           "awslogs-stream-prefix" = "bff"
         }
-      } : null
+        }) : local.firelens_enabled ? jsonencode({
+        logDriver = "awsfirelens"
+        options = {
+          Name       = "datadog"
+          Host       = "http-intake.logs.us3.datadoghq.com"
+          TLS        = "on"
+          provider   = "ecs"
+          dd_service = var.service_name
+          dd_source  = var.dd_source
+          dd_tags    = "env:${var.environment},version:${var.image_tag}"
+        }
+        secretOptions = [
+          {
+            name      = "apikey"
+            valueFrom = var.datadog_api_key_secret_arn
+          }
+        ]
+      }) : "null")
       environment = [
         { name = "APP_ENV", value = var.environment },
         { name = "CLOUDWATCH_LOGS_ENABLED", value = "false" },
@@ -210,7 +246,7 @@ resource "aws_ecs_task_definition" "service" {
         ] : []
       )
     }
-  ])
+  ]))
 
   tags = {
     Environment = var.environment
