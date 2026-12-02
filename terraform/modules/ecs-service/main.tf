@@ -147,8 +147,8 @@ locals {
       { name = "DD_ECS_FARGATE", value = "true" },
       { name = "DD_APM_ENABLED", value = "true" },
       { name = "DD_APM_NON_LOCAL_TRAFFIC", value = "true" },
-      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_GRPC_ENDPOINT", value = "0.0.0.0:4317" },
-      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_HTTP_ENDPOINT", value = "0.0.0.0:4318" },
+      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_GRPC_ENDPOINT", value = "127.0.0.1:4317" },
+      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_HTTP_ENDPOINT", value = "127.0.0.1:4318" },
       { name = "DD_LOGS_ENABLED", value = "true" },
       { name = "DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL", value = "true" },
       { name = "DD_PROCESS_AGENT_ENABLED", value = "false" }
