@@ -48,13 +48,13 @@ variable "port_name" {
 variable "cpu" {
   description = "Fargate task CPU units (256 = 0.25 vCPU)"
   type        = string
-  default     = "1024"
+  default     = "512"
 }
 
 variable "memory" {
   description = "Fargate task memory in MiB"
   type        = string
-  default     = "512"
+  default     = "1024"
 }
 
 variable "desired_count" {
