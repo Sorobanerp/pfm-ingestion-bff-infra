@@ -127,7 +127,36 @@ resource "aws_cloudwatch_log_group" "ecs_logs" {
 }
 
 locals {
-  firelens_enabled = var.enable_firelens && !var.enable_cloudwatch_logs && var.datadog_api_key_secret_arn != ""
+  firelens_enabled      = var.enable_firelens && !var.enable_cloudwatch_logs && var.datadog_api_key_secret_arn != ""
+  datadog_agent_enabled = var.enable_datadog_agent && var.datadog_api_key_secret_arn != ""
+
+  datadog_agent_container = {
+    name              = "datadog-agent"
+    image             = var.datadog_agent_image
+    essential         = false
+    cpu               = 128
+    memoryReservation = 256
+    portMappings = [
+      { containerPort = 4317, hostPort = 4317, protocol = "tcp" },
+      { containerPort = 4318, hostPort = 4318, protocol = "tcp" },
+      { containerPort = 8126, hostPort = 8126, protocol = "tcp" }
+    ]
+    environment = [
+      { name = "DD_SITE", value = "us3.datadoghq.com" },
+      { name = "DD_ENV", value = var.environment },
+      { name = "DD_ECS_FARGATE", value = "true" },
+      { name = "DD_APM_ENABLED", value = "true" },
+      { name = "DD_APM_NON_LOCAL_TRAFFIC", value = "true" },
+      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_GRPC_ENDPOINT", value = "0.0.0.0:4317" },
+      { name = "DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_HTTP_ENDPOINT", value = "0.0.0.0:4318" },
+      { name = "DD_LOGS_ENABLED", value = "true" },
+      { name = "DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL", value = "true" },
+      { name = "DD_PROCESS_AGENT_ENABLED", value = "false" }
+    ]
+    secrets = [
+      { name = "DD_API_KEY", valueFrom = var.datadog_api_key_secret_arn }
+    ]
+  }
 
   # Fluent Bit log router: ships app stdout to Datadog (us3). Its own logs are not forwarded (no logConfiguration).
   log_router_container = {
@@ -160,7 +189,7 @@ resource "aws_ecs_task_definition" "service" {
     cpu_architecture        = "ARM64"
   }
 
-  container_definitions = jsonencode(concat(local.firelens_enabled ? [local.log_router_container] : [], [
+  container_definitions = jsonencode(concat(local.firelens_enabled ? [local.log_router_container] : [], local.datadog_agent_enabled ? [local.datadog_agent_container] : [], [
     {
       name      = var.service_name
       image     = "${var.image_repository}:${var.image_tag}"
@@ -216,7 +245,10 @@ resource "aws_ecs_task_definition" "service" {
         { name = "DD_LOGS_INJECTION", value = "true" },
         { name = "DD_TRACE_SAMPLE_RATE", value = var.dd_trace_sample_rate },
         { name = "DD_SITE", value = "us3.datadoghq.com" },
-        { name = "OTEL_EXPORTER_OTLP_ENDPOINT", value = "https://otel-collector.pfm.internal:4318" },
+        { name = "OTEL_SERVICE_NAME", value = var.service_name },
+        { name = "OTEL_EXPORTER_OTLP_ENDPOINT", value = "http://127.0.0.1:4318" },
+        { name = "OTEL_TRACES_SAMPLER", value = "parentbased_traceidratio" },
+        { name = "OTEL_RESOURCE_ATTRIBUTES", value = "env=${var.environment},version=${var.image_tag}" },
         { name = "DD_CREDENTIAL_ARN", value = var.datadog_api_key_secret_arn }
       ]
       secrets = concat(

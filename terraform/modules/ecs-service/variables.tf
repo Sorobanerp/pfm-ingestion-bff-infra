@@ -48,7 +48,7 @@ variable "port_name" {
 variable "cpu" {
   description = "Fargate task CPU units (256 = 0.25 vCPU)"
   type        = string
-  default     = "256"
+  default     = "1024"
 }
 
 variable "memory" {
@@ -173,4 +173,16 @@ variable "dd_source" {
   description = "Datadog log source tag"
   type        = string
   default     = "go"
+}
+
+variable "enable_datadog_agent" {
+  description = "Attach official Datadog Agent Arm64 sidecar for OTLP APM traces, metrics, and logs"
+  type        = bool
+  default     = true
+}
+
+variable "datadog_agent_image" {
+  description = "Official Datadog Agent multi-arch (linux/arm64) ECR Public image"
+  type        = string
+  default     = "public.ecr.aws/datadog/agent:latest"
 }
