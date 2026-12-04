@@ -183,18 +183,19 @@ resource "aws_ecs_task_definition" "service" {
         }) : local.firelens_enabled ? jsonencode({
         logDriver = "awsfirelens"
         options = {
-          Name       = "datadog"
-          Host       = "http-intake.logs.us3.datadoghq.com"
-          TLS        = "on"
-          provider   = "ecs"
-          dd_service = var.service_name
-          dd_source  = var.dd_source
-          dd_tags    = "env:${var.environment},version:${var.image_tag}"
+          Name     = "opentelemetry"
+          Port     = "443"
+          Logs_uri = "/otlp/v1/logs"
+          Tls      = "on"
         }
         secretOptions = [
           {
-            name      = "apikey"
-            valueFrom = var.datadog_api_key_secret_arn
+            name      = "Host"
+            valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_HOST::"
+          },
+          {
+            name      = "Header"
+            valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_AUTH_HEADER::"
           }
         ]
       }) : "null")
