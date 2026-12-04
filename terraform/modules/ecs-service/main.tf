@@ -129,19 +129,28 @@ resource "aws_cloudwatch_log_group" "ecs_logs" {
 locals {
   firelens_enabled = var.enable_firelens && !var.enable_cloudwatch_logs && var.otel_credentials_secret_arn != ""
 
-  # Fluent Bit log router: ships app stdout JSON to Grafana Cloud OTLP Logs (zero CloudWatch).
+  # Fluent Bit log router: ships app stdout JSON to Grafana Cloud OTLP Logs (zero CloudWatch),
+  # filtering noisy GET /health checks to preserve Grafana Cloud Loki 50 GB/month free quota.
   log_router_container = {
-    name      = "log_router"
-    image     = var.fluentbit_image
-    essential = false
-    user      = "0"
+    name              = "log_router"
+    image             = var.fluentbit_image
+    essential         = false
+    user              = "0"
+    memoryReservation = 64
+    memory            = 128
+    entryPoint = [
+      "sh",
+      "-c",
+      "printf '[FILTER]\\n    Name grep\\n    Match *\\n    Exclude log GET /health\\n' > /fluent-bit/etc/health-filter.conf && exec /entrypoint.sh"
+    ]
     firelensConfiguration = {
       type = "fluentbit"
       options = {
         enable-ecs-log-metadata = "true"
+        config-file-type        = "file"
+        config-file-value       = "/fluent-bit/etc/health-filter.conf"
       }
     }
-    memoryReservation = 50
   }
 }
 
@@ -162,9 +171,11 @@ resource "aws_ecs_task_definition" "service" {
 
   container_definitions = jsonencode(concat(local.firelens_enabled ? [local.log_router_container] : [], [
     {
-      name      = var.service_name
-      image     = "${var.image_repository}:${var.image_tag}"
-      essential = true
+      name              = var.service_name
+      image             = "${var.image_repository}:${var.image_tag}"
+      essential         = true
+      memoryReservation = 256
+      memory            = 384
       portMappings = [
         {
           name          = var.port_name
@@ -194,14 +205,20 @@ resource "aws_ecs_task_definition" "service" {
             valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_HOST::"
           },
           {
-            name      = "Header"
-            valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_AUTH_HEADER::"
+            name      = "http_user"
+            valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_USER::"
+          },
+          {
+            name      = "http_passwd"
+            valueFrom = "${var.otel_credentials_secret_arn}:OTEL_EXPORTER_OTLP_PASSWORD::"
           }
         ]
       }) : "null")
       environment = [
         { name = "APP_ENV", value = var.environment },
         { name = "CLOUDWATCH_LOGS_ENABLED", value = "false" },
+        { name = "GOMEMLIMIT", value = "180MiB" },
+        { name = "GOGC", value = "75" },
         { name = "PORT", value = tostring(var.container_port) },
         { name = "SERVER_PORT", value = tostring(var.container_port) },
         { name = "CORE_LEDGER_GRPC_ADDR", value = "pfm-core-ledger-java.pfm-${var.environment}.internal:18200" },
@@ -314,6 +331,10 @@ resource "aws_ecs_service" "service" {
   tags = {
     Environment = var.environment
     ManagedBy   = "OpenTofu"
+  }
+
+  lifecycle {
+    ignore_changes = [desired_count]
   }
 }
 
