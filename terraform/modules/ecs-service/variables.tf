@@ -48,13 +48,13 @@ variable "port_name" {
 variable "cpu" {
   description = "Fargate task CPU units (256 = 0.25 vCPU)"
   type        = string
-  default     = "512"
+  default     = "256"
 }
 
 variable "memory" {
   description = "Fargate task memory in MiB"
   type        = string
-  default     = "1024"
+  default     = "512"
 }
 
 variable "desired_count" {
@@ -185,4 +185,10 @@ variable "datadog_agent_image" {
   description = "Official Datadog Agent multi-arch (linux/arm64) ECR Public image"
   type        = string
   default     = "public.ecr.aws/datadog/agent:latest"
+}
+
+variable "otel_credentials_secret_arn" {
+  description = "Secrets Manager ARN for Grafana Cloud Free Forever OTLP credentials (ADR-010)"
+  type        = string
+  default     = ""
 }
