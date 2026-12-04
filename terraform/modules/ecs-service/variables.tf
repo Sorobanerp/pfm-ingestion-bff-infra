@@ -166,7 +166,7 @@ variable "enable_firelens" {
 variable "fluentbit_image" {
   description = "AWS for Fluent Bit image (multi-arch, includes arm64)"
   type        = string
-  default     = "public.ecr.aws/aws-observability/aws-for-fluent-bit:latest"
+  default     = "public.ecr.aws/aws-observability/aws-for-fluent-bit:3"
 }
 
 variable "dd_source" {
