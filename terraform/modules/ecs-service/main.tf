@@ -174,8 +174,8 @@ resource "aws_ecs_task_definition" "service" {
       name              = var.service_name
       image             = "${var.image_repository}:${var.image_tag}"
       essential         = true
-      memoryReservation = 256
-      memory            = 384
+      memoryReservation = 192
+      memory            = 256
       portMappings = [
         {
           name          = var.port_name
@@ -217,8 +217,8 @@ resource "aws_ecs_task_definition" "service" {
       environment = [
         { name = "APP_ENV", value = var.environment },
         { name = "CLOUDWATCH_LOGS_ENABLED", value = "false" },
-        { name = "GOMEMLIMIT", value = "180MiB" },
-        { name = "GOGC", value = "75" },
+        { name = "GOMEMLIMIT", value = "140MiB" },
+        { name = "GOGC", value = "60" },
         { name = "PORT", value = tostring(var.container_port) },
         { name = "SERVER_PORT", value = tostring(var.container_port) },
         { name = "CORE_LEDGER_GRPC_ADDR", value = "pfm-core-ledger-java.pfm-${var.environment}.internal:18200" },
