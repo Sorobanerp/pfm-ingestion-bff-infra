@@ -34,12 +34,13 @@ resource "azurerm_user_assigned_identity" "ingestion_bff_identity" {
 }
 
 resource "azurerm_storage_account" "statements_storage" {
-  name                     = "stpfmstatements${var.environment}"
-  resource_group_name      = var.resource_group_name
-  location                 = var.location
-  account_tier             = "Standard"
-  account_replication_type = "ZRS"
-  min_tls_version          = "TLS1_2"
+  name                            = "stpfmstatements${var.environment}"
+  resource_group_name             = var.resource_group_name
+  location                        = var.location
+  account_tier                    = "Standard"
+  account_replication_type        = "ZRS"
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
 
   network_rules {
     default_action = "Deny"
