@@ -41,8 +41,8 @@ jobs:
     name: fmt, validate (dev & prod) e IaC security
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
       - name: tofu fmt -check -recursive
         run: tofu fmt -check -recursive
       - name: tofu validate (modules + environments/dev + environments/prod)
@@ -85,9 +85,9 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         continue-on-error: true
         id: aws_creds
         with:
@@ -127,9 +127,9 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: opentofu/setup-opentofu@v1
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ vars.AWS_REGION || 'us-east-2' }}
@@ -150,7 +150,7 @@ jobs:
             -backend-config="region=${AWS_REGION}" \
             -backend-config="key=${STATE_PREFIX}/prod/terraform.tfstate" \
             -backend-config="encrypt=true"
-          if [ "${{ github.event.inputs.action }}" = "destroy" ]; then
+          if [ "${INPUT_ACTION:-apply}" = "destroy" ]; then
             tofu destroy -auto-approve -input=false -no-color -var-file=terraform.tfvars
           else
             tofu apply -auto-approve -input=false -no-color -var-file=terraform.tfvars
