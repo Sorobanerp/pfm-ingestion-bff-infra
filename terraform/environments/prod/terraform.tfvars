@@ -6,6 +6,8 @@
 environment            = "prod"
 aws_region             = "us-east-2"
 compute_engine         = "ecs_fargate_spot"
+image_repository       = "366476833548.dkr.ecr.us-east-2.amazonaws.com/pfm/pfm-ingestion-bff-go"
+image_tag              = "prod-latest"
 enable_cloudwatch_logs = false
 dd_trace_sample_rate   = "0.20"
 desired_count          = 0 # Post-ECR rollout target: 1
